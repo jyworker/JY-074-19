@@ -74,6 +74,20 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
     /** The default font for section labels on the chart. */
     public static final Font DEFAULT_SECTION_LABEL_FONT 
             = new Font("Dialog", Font.PLAIN, 14);
+
+    /** The default font for the center summary label. */
+    public static final Font DEFAULT_CENTER_LABEL_FONT
+            = new Font("Dialog", Font.BOLD, 16);
+
+    /**
+     * An enumeration defining the section label position.
+     */
+    public enum SectionLabelPosition {
+        /** Labels are displayed inside each pie segment. */
+        INNER,
+        /** Labels are displayed outside each pie segment with leader lines. */
+        OUTER
+    }
     
     /** The dataset. */
     private PieDataset3D<? extends Comparable> dataset;
@@ -83,6 +97,12 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
   
     /** The depth of the pie chart. */
     private double depth;
+
+    /** 
+     * The inner radius ratio for ring/donut mode (0.0 to 0.8). 
+     * A value of 0.0 means a regular solid pie chart.
+     */
+    private double innerRadiusRatio = 0.0;
   
     /** The section color source. */
     private ColorSource sectionColorSource;
@@ -98,6 +118,9 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
      * labels. 
      */
     private ColorSource sectionLabelColorSource;
+
+    /** The position for section labels (inner or outer). */
+    private SectionLabelPosition sectionLabelPosition = SectionLabelPosition.OUTER;
     
     /** The legend label generator. */
     private PieLabelGenerator legendLabelGenerator;
@@ -112,6 +135,20 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
      * number will give better output but slower performance.
      */
     private int segments = 40;
+
+    /** 
+     * The center summary label text (for ring mode). Can be null.
+     */
+    private String centerLabelText = null;
+
+    /** The font used for the center summary label. */
+    private Font centerLabelFont = DEFAULT_CENTER_LABEL_FONT;
+
+    /** The color used for the center summary label. */
+    private Color centerLabelColor = Color.BLACK;
+
+    /** The pie label generator for the center label (optional). */
+    private PieLabelGenerator centerLabelGenerator = null;
   
     /**
      * Creates a new pie plot in 3D.
@@ -195,6 +232,32 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
      */
     public void setDepth(double depth) {
         this.depth = depth;
+        fireChangeEvent(true);
+    }
+
+    /**
+     * Returns the inner radius ratio (0.0 to 0.8). A value of 0.0 means
+     * a regular solid pie chart, while a positive value creates a ring
+     * (donut) style chart.
+     * 
+     * @return The inner radius ratio.
+     */
+    public double getInnerRadiusRatio() {
+        return this.innerRadiusRatio;
+    }
+
+    /**
+     * Sets the inner radius ratio (must be in the range 0.0 to 0.8) and
+     * sends a change event to all registered listeners.
+     * 
+     * @param ratio  the ratio (0.0 to 0.8).
+     */
+    public void setInnerRadiusRatio(double ratio) {
+        if (ratio < 0.0 || ratio > 0.8) {
+            throw new IllegalArgumentException(
+                    "The 'ratio' must be in the range 0.0 to 0.8.");
+        }
+        this.innerRadiusRatio = ratio;
         fireChangeEvent(true);
     }
     
@@ -305,6 +368,113 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
     public void setSectionLabelColorSource(ColorSource source) {
         Args.nullNotPermitted(source, "source");
         this.sectionLabelColorSource = source;
+        fireChangeEvent(false);
+    }
+
+    /**
+     * Returns the section label position (INNER or OUTER).
+     * 
+     * @return The section label position (never {@code null}).
+     */
+    public SectionLabelPosition getSectionLabelPosition() {
+        return this.sectionLabelPosition;
+    }
+
+    /**
+     * Sets the section label position and sends a change event to all
+     * registered listeners.
+     * 
+     * @param position  the position ({@code null} not permitted).
+     */
+    public void setSectionLabelPosition(SectionLabelPosition position) {
+        Args.nullNotPermitted(position, "position");
+        this.sectionLabelPosition = position;
+        fireChangeEvent(false);
+    }
+
+    /**
+     * Returns the center label text. This is displayed in the hollow center
+     * of a ring (donut) pie chart.
+     * 
+     * @return The center label text (possibly {@code null}).
+     */
+    public String getCenterLabelText() {
+        return this.centerLabelText;
+    }
+
+    /**
+     * Sets the center label text and sends a change event to all registered
+     * listeners. This text is displayed in the hollow center of a ring
+     * (donut) pie chart.
+     * 
+     * @param text  the text ({@code null} permitted).
+     */
+    public void setCenterLabelText(String text) {
+        this.centerLabelText = text;
+        fireChangeEvent(false);
+    }
+
+    /**
+     * Returns the font used for the center label.
+     * 
+     * @return The font (never {@code null}).
+     */
+    public Font getCenterLabelFont() {
+        return this.centerLabelFont;
+    }
+
+    /**
+     * Sets the font used for the center label and sends a change event to
+     * all registered listeners.
+     * 
+     * @param font  the font ({@code null} not permitted).
+     */
+    public void setCenterLabelFont(Font font) {
+        Args.nullNotPermitted(font, "font");
+        this.centerLabelFont = font;
+        fireChangeEvent(false);
+    }
+
+    /**
+     * Returns the color used for the center label.
+     * 
+     * @return The color (never {@code null}).
+     */
+    public Color getCenterLabelColor() {
+        return this.centerLabelColor;
+    }
+
+    /**
+     * Sets the color used for the center label and sends a change event to
+     * all registered listeners.
+     * 
+     * @param color  the color ({@code null} not permitted).
+     */
+    public void setCenterLabelColor(Color color) {
+        Args.nullNotPermitted(color, "color");
+        this.centerLabelColor = color;
+        fireChangeEvent(false);
+    }
+
+    /**
+     * Returns the pie label generator for the center label. If this is set,
+     * it will be used (with the total value) in preference to the
+     * {@link #getCenterLabelText()}.
+     * 
+     * @return The center label generator (possibly {@code null}).
+     */
+    public PieLabelGenerator getCenterLabelGenerator() {
+        return this.centerLabelGenerator;
+    }
+
+    /**
+     * Sets the pie label generator for the center label and sends a change
+     * event to all registered listeners.
+     * 
+     * @param generator  the generator ({@code null} permitted).
+     */
+    public void setCenterLabelGenerator(PieLabelGenerator generator) {
+        this.centerLabelGenerator = generator;
         fireChangeEvent(false);
     }
     
@@ -432,6 +602,7 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
         double total = DataUtils.total(this.dataset);
         double r = 0.0;
         int count = this.dataset.getItemCount();
+        double innerRadius = this.radius * this.innerRadiusRatio;
         for (int i = 0; i < count; i++) {
             Comparable<?> key = this.dataset.getKey(i);
             Number n = this.dataset.getValue(i);
@@ -439,9 +610,16 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
                 double angle = Math.PI * 2 * (n.doubleValue() / total);
                 Color c = this.sectionColorSource.getColor(
                         this.dataset.getKey(i));
-                Object3D segment = Object3D.createPieSegment(this.radius, 0.0, 
-                        yOffset, this.depth, r, r + angle, 
-                        Math.PI / this.segments, c);
+                Object3D segment;
+                if (this.innerRadiusRatio > 0.0) {
+                    segment = Object3D.createPieRingSegment(this.radius,
+                            innerRadius, 0.0, yOffset, this.depth, r, r + angle,
+                            Math.PI / this.segments, c);
+                } else {
+                    segment = Object3D.createPieSegment(this.radius, 0.0, 
+                            yOffset, this.depth, r, r + angle, 
+                            Math.PI / this.segments, c);
+                }
                 segment.setProperty(Object3D.ITEM_KEY, 
                         new KeyedValuesItemKey(key));
                 world.add(segment);
@@ -458,6 +636,15 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
      * NOTE: This method is public so that it can be called by the 
      * {@link Chart3D} class - you won't normally call it directly.
      * 
+     * The returned list has the following structure:
+     * - Index 0, 1: center reference dots (for center label positioning)
+     * - Index 2, 3: first section label front/back markers
+     * - Index 4, 5: first section inner label front/back markers (for OUTER mode)
+     * - Index 6, 7: second section label front/back markers
+     * - ... and so on
+     * 
+     * For INNER mode, inner markers are the same as outer markers.
+     * 
      * @param xOffset  the x-offset.
      * @param yOffset  the y-offset.
      * @param zOffset  the z-offset.
@@ -468,20 +655,31 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
             double zOffset) {
         double total = DataUtils.total(this.dataset);
         List<Object3D> result = new ArrayList<>();
-        // this adds the centre points
         result.add(new Dot3D(0.0f, 0.0f, 0.0f, Color.RED));
         result.add(new Dot3D(0.0f, (float) yOffset, 0.0f, Color.RED));
         double r = 0.0;
         int count = this.dataset.getItemCount();
+        double labelBaseY = yOffset - this.depth * 0.05;
+        double labelHeight = this.depth * 1.1;
+        double innerRadius = this.radius * this.innerRadiusRatio;
+        double midRadius = innerRadius + (this.radius - innerRadius) * 0.5;
         for (int i = 0; i < count; i++) {
             Number n = this.dataset.getValue(i);
             double angle = 0.0;
             if (n != null) {
                 angle = Math.PI * 2 * (n.doubleValue() / total);
             }
-            result.addAll(Object3D.createPieLabelMarkers(this.radius * 1.2,
-                    0.0, yOffset - this.depth * 0.05, this.depth * 1.1, r, 
-                    r + angle));
+            double outerLabelRadius = this.radius * 1.2;
+            result.addAll(Object3D.createPieLabelMarkers(outerLabelRadius,
+                    0.0, labelBaseY, labelHeight, r, r + angle));
+            if (this.sectionLabelPosition == SectionLabelPosition.INNER) {
+                result.addAll(Object3D.createPieLabelMarkers(midRadius,
+                        0.0, labelBaseY, labelHeight, r, r + angle));
+            } else {
+                double leaderAnchorRadius = this.radius * 0.98;
+                result.addAll(Object3D.createPieLabelMarkers(leaderAnchorRadius,
+                        0.0, labelBaseY, labelHeight, r, r + angle));
+            }
             r = r + angle;
         }
         return result;
@@ -534,6 +732,9 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
         if (this.depth != that.depth) {
             return false;
         }
+        if (this.innerRadiusRatio != that.innerRadiusRatio) {
+            return false;
+        }
         if (!this.sectionColorSource.equals(that.sectionColorSource)) {
             return false;
         }
@@ -547,13 +748,38 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
                 that.sectionLabelColorSource)) {
             return false;
         }
+        if (this.sectionLabelPosition != that.sectionLabelPosition) {
+            return false;
+        }
         if (!this.legendLabelGenerator.equals(that.legendLabelGenerator)) {
             return false;
         }
-        if (!this.toolTipGenerator.equals(that.toolTipGenerator)) {
+        if (this.toolTipGenerator == null) {
+            if (that.toolTipGenerator != null) {
+                return false;
+            }
+        } else if (!this.toolTipGenerator.equals(that.toolTipGenerator)) {
             return false;
         }
         if (this.segments != that.segments) {
+            return false;
+        }
+        if ((this.centerLabelText == null) ? (that.centerLabelText != null) 
+                : !this.centerLabelText.equals(that.centerLabelText)) {
+            return false;
+        }
+        if (!this.centerLabelFont.equals(that.centerLabelFont)) {
+            return false;
+        }
+        if (!this.centerLabelColor.equals(that.centerLabelColor)) {
+            return false;
+        }
+        if (this.centerLabelGenerator == null) {
+            if (that.centerLabelGenerator != null) {
+                return false;
+            }
+        } else if (!this.centerLabelGenerator.equals(
+                that.centerLabelGenerator)) {
             return false;
         }
         return super.equals(obj);
@@ -566,11 +792,23 @@ public class PiePlot3D extends AbstractPlot3D implements Serializable {
                 ^ (Double.doubleToLongBits(this.radius) >>> 32));
         hash = 97 * hash + (int) (Double.doubleToLongBits(this.depth) 
                 ^ (Double.doubleToLongBits(this.depth) >>> 32));
+        hash = 97 * hash + (int) (Double.doubleToLongBits(
+                this.innerRadiusRatio) 
+                ^ (Double.doubleToLongBits(this.innerRadiusRatio) >>> 32));
         hash = 97 * hash + this.sectionColorSource.hashCode();
         hash = 97 * hash + this.sectionLabelGenerator.hashCode();
         hash = 97 * hash + this.sectionLabelFontSource.hashCode();
         hash = 97 * hash + this.sectionLabelColorSource.hashCode();
+        hash = 97 * hash + this.sectionLabelPosition.hashCode();
+        hash = 97 * hash + (this.toolTipGenerator != null 
+                ? this.toolTipGenerator.hashCode() : 0);
         hash = 97 * hash + this.segments;
+        hash = 97 * hash + (this.centerLabelText != null 
+                ? this.centerLabelText.hashCode() : 0);
+        hash = 97 * hash + this.centerLabelFont.hashCode();
+        hash = 97 * hash + this.centerLabelColor.hashCode();
+        hash = 97 * hash + (this.centerLabelGenerator != null 
+                ? this.centerLabelGenerator.hashCode() : 0);
         return hash;
     }
 

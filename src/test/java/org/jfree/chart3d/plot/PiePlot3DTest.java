@@ -166,6 +166,42 @@ public class PiePlot3DTest implements Plot3DChangeListener {
         assertFalse(p1.equals(p2));
         p2.setSegmentCount(123);
         assertTrue(p1.equals(p2));
+
+        // innerRadiusRatio
+        p1.setInnerRadiusRatio(0.5);
+        assertFalse(p1.equals(p2));
+        p2.setInnerRadiusRatio(0.5);
+        assertTrue(p1.equals(p2));
+
+        // sectionLabelPosition
+        p1.setSectionLabelPosition(PiePlot3D.SectionLabelPosition.INNER);
+        assertFalse(p1.equals(p2));
+        p2.setSectionLabelPosition(PiePlot3D.SectionLabelPosition.INNER);
+        assertTrue(p1.equals(p2));
+
+        // centerLabelText
+        p1.setCenterLabelText("Total: 100");
+        assertFalse(p1.equals(p2));
+        p2.setCenterLabelText("Total: 100");
+        assertTrue(p1.equals(p2));
+
+        // centerLabelFont
+        p1.setCenterLabelFont(new Font("Dialog", Font.ITALIC, 20));
+        assertFalse(p1.equals(p2));
+        p2.setCenterLabelFont(new Font("Dialog", Font.ITALIC, 20));
+        assertTrue(p1.equals(p2));
+
+        // centerLabelColor
+        p1.setCenterLabelColor(Color.RED);
+        assertFalse(p1.equals(p2));
+        p2.setCenterLabelColor(Color.RED);
+        assertTrue(p1.equals(p2));
+
+        // centerLabelGenerator
+        p1.setCenterLabelGenerator(new StandardPieLabelGenerator("Sum: %s"));
+        assertFalse(p1.equals(p2));
+        p2.setCenterLabelGenerator(new StandardPieLabelGenerator("Sum: %s"));
+        assertTrue(p1.equals(p2));
     }
     
     /**

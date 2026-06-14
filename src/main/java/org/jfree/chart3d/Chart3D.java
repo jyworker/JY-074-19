@@ -91,6 +91,8 @@ import org.jfree.chart3d.legend.LegendBuilder;
 import org.jfree.chart3d.legend.StandardLegendBuilder;
 import org.jfree.chart3d.marker.Marker;
 import org.jfree.chart3d.marker.MarkerData;
+import org.jfree.chart3d.data.PieDataset3D;
+import org.jfree.chart3d.data.StandardPieDataset3D;
 import org.jfree.chart3d.plot.CategoryPlot3D;
 import org.jfree.chart3d.plot.PiePlot3D;
 import org.jfree.chart3d.plot.Plot3D;
@@ -1378,36 +1380,197 @@ public class Chart3D implements Drawable3D, ChartElement,
         }
         Point2D[] ppts = labelOverlay.calculateProjectedPoints(
                 this.viewPoint, this.projDist);
-        for (int i = 0; i < p.getDataset().getItemCount() * 2; i++) {
-            if (p.getDataset().getValue(i / 2) == null) {
+
+        Point2D centerBottom = ppts[0];
+        Point2D centerTop = ppts[1];
+        Point2D centerPt = new Point2D.Double(
+                (centerBottom.getX() + centerTop.getX()) / 2.0,
+                (centerBottom.getY() + centerTop.getY()) / 2.0);
+
+        drawCenterLabel(g2, p, centerPt, info);
+
+        PiePlot3D.SectionLabelPosition labelPos = p.getSectionLabelPosition();
+        int itemCount = p.getDataset().getItemCount();
+        List<Face> faces = labelOverlay.getFaces();
+        Stroke savedStroke = g2.getStroke();
+
+        for (int i = 0; i < itemCount; i++) {
+            if (p.getDataset().getValue(i) == null) {
                 continue;
             }
-            Face f = labelOverlay.getFaces().get(i);
-            if (Utils2D.area2(ppts[f.getVertexIndex(0)], 
-                    ppts[f.getVertexIndex(1)], 
-                    ppts[f.getVertexIndex(2)]) > 0) {
-                Comparable<?> key = p.getDataset().getKey(i / 2);
-                g2.setColor(p.getSectionLabelColorSource().getColor(key));
-                g2.setFont(p.getSectionLabelFontSource().getFont(key));
-                Point2D pt = Utils2D.centerPoint(ppts[f.getVertexIndex(0)], 
-                        ppts[f.getVertexIndex(1)], ppts[f.getVertexIndex(2)],
-                        ppts[f.getVertexIndex(3)]);
+
+            int outerFrontIdx = i * 4;
+            int outerBackIdx = i * 4 + 1;
+            int innerFrontIdx = i * 4 + 2;
+            int innerBackIdx = i * 4 + 3;
+
+            Face textFrontFace = null;
+            Face textBackFace = null;
+            Face anchorFrontFace = null;
+            Face anchorBackFace = null;
+
+            if (labelPos == PiePlot3D.SectionLabelPosition.INNER) {
+                textFrontFace = faces.get(innerFrontIdx);
+                textBackFace = faces.get(innerBackIdx);
+            } else {
+                textFrontFace = faces.get(outerFrontIdx);
+                textBackFace = faces.get(outerBackIdx);
+                anchorFrontFace = faces.get(innerFrontIdx);
+                anchorBackFace = faces.get(innerBackIdx);
+            }
+
+            Face visibleFace = null;
+            if (Utils2D.area2(ppts[textFrontFace.getVertexIndex(0)],
+                    ppts[textFrontFace.getVertexIndex(1)],
+                    ppts[textFrontFace.getVertexIndex(2)]) > 0) {
+                visibleFace = textFrontFace;
+            } else if (Utils2D.area2(ppts[textBackFace.getVertexIndex(0)],
+                    ppts[textBackFace.getVertexIndex(1)],
+                    ppts[textBackFace.getVertexIndex(2)]) > 0) {
+                visibleFace = textBackFace;
+            }
+
+            if (visibleFace == null) {
+                continue;
+            }
+
+            Comparable<?> key = p.getDataset().getKey(i);
+            g2.setColor(p.getSectionLabelColorSource().getColor(key));
+            g2.setFont(p.getSectionLabelFontSource().getFont(key));
+
+            Point2D textPt = Utils2D.centerPoint(
+                    ppts[visibleFace.getVertexIndex(0)],
+                    ppts[visibleFace.getVertexIndex(1)],
+                    ppts[visibleFace.getVertexIndex(2)],
+                    ppts[visibleFace.getVertexIndex(3)]);
+
+            if (labelPos == PiePlot3D.SectionLabelPosition.OUTER) {
+                Face anchorVisibleFace = null;
+                if (anchorFrontFace != null && Utils2D.area2(
+                        ppts[anchorFrontFace.getVertexIndex(0)],
+                        ppts[anchorFrontFace.getVertexIndex(1)],
+                        ppts[anchorFrontFace.getVertexIndex(2)]) > 0) {
+                    anchorVisibleFace = anchorFrontFace;
+                } else if (anchorBackFace != null && Utils2D.area2(
+                        ppts[anchorBackFace.getVertexIndex(0)],
+                        ppts[anchorBackFace.getVertexIndex(1)],
+                        ppts[anchorBackFace.getVertexIndex(2)]) > 0) {
+                    anchorVisibleFace = anchorBackFace;
+                }
+
+                if (anchorVisibleFace != null) {
+                    Point2D anchorPt = Utils2D.centerPoint(
+                            ppts[anchorVisibleFace.getVertexIndex(0)],
+                            ppts[anchorVisibleFace.getVertexIndex(1)],
+                            ppts[anchorVisibleFace.getVertexIndex(2)],
+                            ppts[anchorVisibleFace.getVertexIndex(3)]);
+
+                    g2.setStroke(new BasicStroke(1.0f,
+                            BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    Line2D line1 = new Line2D.Double(anchorPt, textPt);
+                    g2.draw(line1);
+
+                    double dx = textPt.getX() - centerPt.getX();
+                    double extendLen = 8.0;
+                    double len = Math.sqrt(dx * dx + (textPt.getY()
+                            - centerPt.getY()) * (textPt.getY()
+                            - centerPt.getY()));
+                    if (len > 0.0001) {
+                        double ex = dx / len * extendLen;
+                        double ey = (textPt.getY() - centerPt.getY())
+                                / len * extendLen;
+                        Point2D endPt = new Point2D.Double(
+                                textPt.getX() + ex, textPt.getY() + ey);
+                        Line2D line2 = new Line2D.Double(textPt, endPt);
+                        g2.draw(line2);
+                    }
+                    g2.setStroke(savedStroke);
+
+                    TextAnchor ta = dx >= 0 ? TextAnchor.CENTER_LEFT
+                            : TextAnchor.CENTER_RIGHT;
+                    double labelOffsetX = dx >= 0 ? 10.0 : -10.0;
+                    String label = p.getSectionLabelGenerator()
+                            .generateLabel(p.getDataset(), key);
+                    String ref = "{\"type\": \"sectionLabel\", \"key\": \""
+                            + key.toString() + "\"}";
+                    beginElementWithRef(g2, ref);
+                    Rectangle2D bounds = TextUtils.drawAlignedString(label,
+                            g2, (float) (textPt.getX() + labelOffsetX),
+                            (float) textPt.getY(), ta);
+                    endElement(g2);
+
+                    if (info != null) {
+                        RenderedElement pieLabelRE = new RenderedElement(
+                                InteractiveElementType.SECTION_LABEL, bounds);
+                        pieLabelRE.setProperty("key", key);
+                        info.addOffsetElement(pieLabelRE);
+                    }
+                }
+            } else {
                 String label = p.getSectionLabelGenerator().generateLabel(
                         p.getDataset(), key);
-                String ref = "{\"type\": \"sectionLabel\", \"key\": \"" 
+                String ref = "{\"type\": \"sectionLabel\", \"key\": \""
                         + key.toString() + "\"}";
                 beginElementWithRef(g2, ref);
-                Rectangle2D bounds = TextUtils.drawAlignedString(label, g2, 
-                        (float) pt.getX(), (float) pt.getY(), 
+                Rectangle2D bounds = TextUtils.drawAlignedString(label, g2,
+                        (float) textPt.getX(), (float) textPt.getY(),
                         TextAnchor.CENTER);
                 endElement(g2);
-                
+
                 if (info != null) {
                     RenderedElement pieLabelRE = new RenderedElement(
                             InteractiveElementType.SECTION_LABEL, bounds);
                     pieLabelRE.setProperty("key", key);
                     info.addOffsetElement(pieLabelRE);
                 }
+            }
+        }
+        g2.setStroke(savedStroke);
+    }
+
+    /**
+     * Draws the center summary label for ring (donut) pie charts.
+     *
+     * @param g2  the graphics target.
+     * @param p  the pie plot.
+     * @param centerPt  the center point in 2D.
+     * @param info  the rendering info ({@code null} permitted).
+     */
+    @SuppressWarnings("unchecked")
+    private void drawCenterLabel(Graphics2D g2, PiePlot3D p, 
+            Point2D centerPt, RenderingInfo info) {
+        String labelText = null;
+        if (p.getCenterLabelGenerator() != null) {
+            PieDataset3D ds = p.getDataset();
+            double total = 0.0;
+            for (int i = 0; i < ds.getItemCount(); i++) {
+                Number n = ds.getValue(i);
+                if (n != null) {
+                    total += n.doubleValue();
+                }
+            }
+            StandardPieDataset3D<String> tempDs = new StandardPieDataset3D<>();
+            tempDs.add("Total", total);
+            labelText = p.getCenterLabelGenerator().generateLabel(
+                    tempDs, "Total");
+        } else if (p.getCenterLabelText() != null) {
+            labelText = p.getCenterLabelText();
+        }
+
+        if (labelText != null && !labelText.isEmpty()) {
+            g2.setFont(p.getCenterLabelFont());
+            g2.setColor(p.getCenterLabelColor());
+            String ref = "{\"type\": \"centerLabel\"}";
+            beginElementWithRef(g2, ref);
+            Rectangle2D bounds = TextUtils.drawAlignedString(labelText, g2,
+                    (float) centerPt.getX(), (float) centerPt.getY(),
+                    TextAnchor.CENTER);
+            endElement(g2);
+
+            if (info != null) {
+                RenderedElement centerLabelRE = new RenderedElement(
+                        InteractiveElementType.TITLE, bounds);
+                info.addOffsetElement(centerLabelRE);
             }
         }
     }

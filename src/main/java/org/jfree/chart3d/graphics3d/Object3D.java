@@ -683,6 +683,133 @@ public class Object3D {
     }
 
     /**
+     * Creates a ring pie segment (annular sector) with the specified attributes.
+     * This is used for donut/ring-style 3D pie charts.
+     * 
+     * @param outerRadius  the outer radius.
+     * @param innerRadius  the inner radius (must be less than outerRadius).
+     * @param explodeRadius  the explode radius (0.0 if not exploded).
+     * @param base  the base.
+     * @param height  the height.
+     * @param angle1  the start angle (radians).
+     * @param angle2  the end angle (radians).
+     * @param inc  the increment.
+     * @param color  the color ({@code null} not permitted).
+     * 
+     * @return  A ring pie segment object. 
+     */
+    public static Object3D createPieRingSegment(double outerRadius, 
+            double innerRadius, double explodeRadius, double base, 
+            double height, double angle1, double angle2, double inc, 
+            Color color) {
+        Args.nullNotPermitted(color, "color");
+        Object3D segment = new Object3D(color, true);
+        double angleCentre = (angle1 + angle2) / 2.0;
+        Point3D centre = new Point3D(explodeRadius * Math.cos(angleCentre), 
+                base, explodeRadius * Math.sin(angleCentre));
+        float cx = (float) centre.x;
+        float cz = (float) centre.z;
+
+        int vc = 0;
+
+        Point3D outerStartBot = new Point3D(cx + outerRadius * Math.cos(angle1), 
+                base, cz + outerRadius * Math.sin(angle1));
+        Point3D outerStartTop = new Point3D(cx + outerRadius * Math.cos(angle1), 
+                base + height, cz + outerRadius * Math.sin(angle1));
+        Point3D innerStartBot = new Point3D(cx + innerRadius * Math.cos(angle1), 
+                base, cz + innerRadius * Math.sin(angle1));
+        Point3D innerStartTop = new Point3D(cx + innerRadius * Math.cos(angle1), 
+                base + height, cz + innerRadius * Math.sin(angle1));
+        segment.addVertex(outerStartBot);
+        segment.addVertex(outerStartTop);
+        segment.addVertex(innerStartBot);
+        segment.addVertex(innerStartTop);
+        vc = 4;
+
+        double theta = angle1 + inc;
+        int prevOuterBot = 0;
+        int prevOuterTop = 1;
+        int prevInnerBot = 2;
+        int prevInnerTop = 3;
+
+        while (theta < angle2) {
+            Point3D outerBot = new Point3D(cx + outerRadius * Math.cos(theta), 
+                    base, cz + outerRadius * Math.sin(theta));
+            Point3D outerTop = new Point3D(cx + outerRadius * Math.cos(theta), 
+                    base + height, cz + outerRadius * Math.sin(theta));
+            Point3D innerBot = new Point3D(cx + innerRadius * Math.cos(theta), 
+                    base, cz + innerRadius * Math.sin(theta));
+            Point3D innerTop = new Point3D(cx + innerRadius * Math.cos(theta), 
+                    base + height, cz + innerRadius * Math.sin(theta));
+            segment.addVertex(outerBot);
+            segment.addVertex(outerTop);
+            segment.addVertex(innerBot);
+            segment.addVertex(innerTop);
+            int currOuterBot = vc;
+            int currOuterTop = vc + 1;
+            int currInnerBot = vc + 2;
+            int currInnerTop = vc + 3;
+            vc = vc + 4;
+
+            segment.addFace(new Face(segment, 
+                    new int[] {prevOuterBot, currOuterBot, currOuterTop, prevOuterTop}));
+
+            segment.addFace(new Face(segment, 
+                    new int[] {prevOuterBot, prevInnerBot, currInnerBot, currOuterBot}));
+
+            segment.addFace(new Face(segment, 
+                    new int[] {prevOuterTop, currOuterTop, currInnerTop, prevInnerTop}));
+
+            segment.addFace(new Face(segment, 
+                    new int[] {prevInnerBot, prevInnerTop, currInnerTop, currInnerBot}));
+
+            prevOuterBot = currOuterBot;
+            prevOuterTop = currOuterTop;
+            prevInnerBot = currInnerBot;
+            prevInnerTop = currInnerTop;
+            theta = theta + inc;
+        }
+
+        Point3D outerEndBot = new Point3D(cx + outerRadius * Math.cos(angle2), 
+                base, cz + outerRadius * Math.sin(angle2));
+        Point3D outerEndTop = new Point3D(cx + outerRadius * Math.cos(angle2), 
+                base + height, cz + outerRadius * Math.sin(angle2));
+        Point3D innerEndBot = new Point3D(cx + innerRadius * Math.cos(angle2), 
+                base, cz + innerRadius * Math.sin(angle2));
+        Point3D innerEndTop = new Point3D(cx + innerRadius * Math.cos(angle2), 
+                base + height, cz + innerRadius * Math.sin(angle2));
+        segment.addVertex(outerEndBot);
+        segment.addVertex(outerEndTop);
+        segment.addVertex(innerEndBot);
+        segment.addVertex(innerEndTop);
+        int currOuterBot = vc;
+        int currOuterTop = vc + 1;
+        int currInnerBot = vc + 2;
+        int currInnerTop = vc + 3;
+        vc = vc + 4;
+
+        segment.addFace(new Face(segment, 
+                new int[] {prevOuterBot, currOuterBot, currOuterTop, prevOuterTop}));
+
+        segment.addFace(new Face(segment, 
+                new int[] {prevOuterBot, prevInnerBot, currInnerBot, currOuterBot}));
+
+        segment.addFace(new Face(segment, 
+                new int[] {prevOuterTop, currOuterTop, currInnerTop, prevInnerTop}));
+
+        segment.addFace(new Face(segment, 
+                new int[] {prevInnerBot, prevInnerTop, currInnerTop, currInnerBot}));
+
+        segment.addFace(new Face(segment, 
+                new int[] {0, 1, currOuterTop, currOuterBot}));
+
+        segment.addFace(new Face(segment, 
+                new int[] {2, currInnerBot, currInnerTop, 3}));
+
+        return segment;
+    }
+
+    /**
      * Returns two 3D objects (sheets in the y-plane) that can be used as
      * alignment anchors for the labels of a pie segment.  One sheet is on the
      * front face of the segment, and the other is on the back face.  Depending
